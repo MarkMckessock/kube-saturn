@@ -40,7 +40,7 @@ spec:
           app:
             image:
               repository: ghcr.io/librespeed/speedtest
-              tag: latest@sha256:2c7b5f9233d6b0d12c512379b8e4874ca16bdd45c57d0392ecbf89e60ad8d9e8
+              tag: latest@sha256:5e61bef84928ee19d381e70687d268b0a186ff6f86c0bd83aa4133d7f9554bc0
             env:
               - name: MODE
                 value: standalone
