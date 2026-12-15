@@ -34,7 +34,7 @@ spec:
             args:
               - >-
                 if [ -e /config/config.d/authz.db ]; then
-                exec /prusa_connect upgrade check -config /etc/prusa-connect/config.yaml;
+                exec /prusa_connect upgrade check -config /config/config.yaml;
                 fi
             securityContext: &securityContext
               allowPrivilegeEscalation: false
@@ -43,7 +43,7 @@ spec:
         containers:
           app:
             image: *image
-            args: [core, -config, /etc/prusa-connect/config.yaml]
+            args: [core, -config, /config/config.yaml]
             probes:
               startup:
                 enabled: true
@@ -129,7 +129,9 @@ spec:
         type: configMap
         identifier: config
         globalMounts:
-          - path: /etc/prusa-connect
+          # The wizard writes config.d/setup.yaml beside the config file, so it must sit above the PVC.
+          - path: /config/config.yaml
+            subPath: config.yaml
             readOnly: true
       data:
         existingClaim: *app
