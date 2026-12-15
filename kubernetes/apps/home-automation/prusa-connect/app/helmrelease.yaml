@@ -1,0 +1,143 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app prusa-connect
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      prusa-connect:
+        # SQLite authz graph has a single writer and printers hold one websocket per pod.
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          terminationGracePeriodSeconds: 30
+        initContainers:
+          upgrade-check:
+            image: &image
+              repository: ghcr.io/prusa3d/prusa-connect
+              tag: 0.1.0-beta.4@sha256:aa5304de0ead76ab868da2639a42b877f7080cc9e70274ed98e26df9fef079f0
+            command: [/bin/sh, -ec]
+            args:
+              - >-
+                if [ -e /config/config.d/authz.db ]; then
+                exec /prusa_connect upgrade check -config /etc/prusa-connect/config.yaml;
+                fi
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image: *image
+            args: [core, -config, /etc/prusa-connect/config.yaml]
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: { path: /api/v1/health, port: &port 8080 }
+                  periodSeconds: 2
+                  failureThreshold: 30
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: { path: /api/v1/health, port: *port }
+                  periodSeconds: 10
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: { path: /api/v1/readiness, port: *port }
+                  periodSeconds: 5
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 50m
+              limits:
+                memory: 1Gi
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      app:
+        controller: *app
+        # Printers dial this address directly (prusa_printer_settings.ini), not the route.
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: "10.0.70.137"
+        ports:
+          http:
+            port: *port
+            appProtocol: kubernetes.io/ws
+    route:
+      app:
+        hostnames: ["{{ .Release.Name }}.markmckessock.com"]
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+    configMaps:
+      config:
+        data:
+          config.yaml: |
+            core:
+              api:
+                addr: ":8080"
+              log:
+                level: info
+                format: json
+              overlay: /config/config.d/resources.json
+              modules: /config/config.d/modules
+              authz:
+                database: /config/config.d/authz.db
+              site: saturn
+              shutdown_timeout: 15s
+            resources:
+              storage:
+                local:
+                  type: filesystem
+                  enabled: true
+                  required: true
+                  config:
+                    root: /storage
+    persistence:
+      config-file:
+        type: configMap
+        identifier: config
+        globalMounts:
+          - path: /etc/prusa-connect
+            readOnly: true
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /config/config.d
+            subPath: state
+          - path: /storage
+            subPath: storage
+      tmp:
+        type: emptyDir
+        sizeLimit: 1Gi
