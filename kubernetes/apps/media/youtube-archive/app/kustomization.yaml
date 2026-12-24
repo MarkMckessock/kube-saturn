@@ -9,6 +9,7 @@ configMapGenerator:
     files:
       - config/urls
       - config/archive_metadata.py
+      - config/sync_archive.py
 generatorOptions:
   disableNameSuffixHash: true
   annotations:

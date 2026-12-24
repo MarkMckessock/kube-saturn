@@ -32,11 +32,22 @@ spec:
           activeDeadlineSeconds: 259200
         pod:
           restartPolicy: Never
-        containers:
-          app:
+        initContainers:
+          # Records everything already on Basalt in archive.txt, so it is not downloaded again.
+          sync-archive:
             image: &image
               repository: docker.io/jauderho/yt-dlp
               tag: 2026.12.12@sha256:d00f78accde7c896806748cb7d9469e8b13fef2369aad75e3864e19eeffda895
+            command: ["python3", "/config/sync_archive.py"]
+            env:
+              ARCHIVE_ROOTS: /archive/basalt
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+        containers:
+          app:
+            image: *image
             args:
               - --batch-file=/config/urls
               - --download-archive=/archive/basalt/archive.txt
@@ -73,17 +84,14 @@ spec:
               TZ: America/Los_Angeles
               HOME: /tmp
               XDG_CACHE_HOME: /tmp/cache
-            securityContext: &securityContext
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities: {drop: ["ALL"]}
+            securityContext: *securityContext
             resources:
               requests:
                 cpu: 50m
                 memory: 256Mi
               limits:
                 memory: 2Gi
-      # Needs write access to both NASes. Only adds files, apart from its own availability.json.
+      # Basalt is authoritative and the only NAS written to. Only adds files, apart from its own availability.json.
       metadata:
         type: cronjob
         cronjob:
@@ -130,13 +138,18 @@ spec:
         globalMounts:
           - path: /archive/basalt
       granite:
-        type: nfs
-        server: granite.markmckessock.com
-        path: /volume1/Media/youtube
+        # type: custom because the chart's nfs type cannot make the volume itself read-only.
+        type: custom
+        volumeSpec:
+          nfs:
+            server: granite.markmckessock.com
+            path: /volume1/Media/youtube
+            readOnly: true
         advancedMounts:
           metadata:
             app:
               - path: /archive/granite
+                readOnly: true
       tmp:
         type: emptyDir
         globalMounts:
