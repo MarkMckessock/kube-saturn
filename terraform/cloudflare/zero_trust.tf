@@ -284,3 +284,17 @@ resource "cloudflare_zero_trust_access_application" "disksprawl" {
     precedence = 1
   }]
 }
+
+# LAN-only today; the viewer has no login, so this keeps it owner-only if it is ever exposed.
+resource "cloudflare_zero_trust_access_application" "youtube_viewer" {
+  account_id       = local.cloudflare_account_id
+  name             = "YouTube viewer"
+  domain           = "youtube.markmckessock.com"
+  session_duration = "24h"
+  type             = "self_hosted"
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.admin.id
+    precedence = 1
+  }]
+}
