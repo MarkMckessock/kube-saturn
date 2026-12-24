@@ -1,0 +1,135 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app youtube-viewer
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    controllers:
+      youtube-viewer:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/markmckessock/youtube-viewer
+              tag: sha-208c5f1@sha256:79b8ee31984f11ba645591a0a627acc31d169b23c2976203837cbd7e1b28fec6
+            env:
+              TZ: America/Los_Angeles
+              PORT: &port 8080
+              DATA_DIR: /data
+              CACHE_DIR: /cache
+              MEDIA_ROOTS: /media/basalt/youtube,/media/granite/youtube
+              UV_THREADPOOL_SIZE: "16"
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 5
+              readiness: *probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 5
+                  timeoutSeconds: 5
+                  failureThreshold: 30
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: youtube-viewer-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames: ["youtube.markmckessock.com"]
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+            # Videos stream for as long as they are watched.
+            timeouts:
+              request: 0s
+    persistence:
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /data
+      cache:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 5Gi
+        globalMounts:
+          - path: /cache
+      # type: custom because the chart's nfs type cannot make the volume itself read-only.
+      basalt:
+        type: custom
+        volumeSpec:
+          nfs:
+            server: basalt.markmckessock.com
+            path: /volume1/Media/youtube
+            readOnly: true
+        globalMounts:
+          - path: /media/basalt/youtube
+            readOnly: true
+      granite:
+        type: custom
+        volumeSpec:
+          nfs:
+            server: granite.markmckessock.com
+            path: /volume1/Media/youtube
+            readOnly: true
+        globalMounts:
+          - path: /media/granite/youtube
+            readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

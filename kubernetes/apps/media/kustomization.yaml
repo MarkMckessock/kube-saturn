@@ -21,4 +21,5 @@ resources:
   - ./jorkyfin/ks.yaml
   - ./maintainerr/ks.yaml
   - ./youtube-archive/ks.yaml
+  - ./youtube-viewer/ks.yaml
   # - ./scanrr/ks.yaml
