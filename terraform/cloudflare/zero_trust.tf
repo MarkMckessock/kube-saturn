@@ -270,3 +270,17 @@ resource "cloudflare_zero_trust_access_application" "dawarich_api" {
     precedence = 1
   }]
 }
+
+# DiskSprawl has no login of its own and can browse the NAS media shares.
+resource "cloudflare_zero_trust_access_application" "disksprawl" {
+  account_id       = local.cloudflare_account_id
+  name             = "DiskSprawl"
+  domain           = "disksprawl.markmckessock.com"
+  session_duration = "24h"
+  type             = "self_hosted"
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.admin.id
+    precedence = 1
+  }]
+}
