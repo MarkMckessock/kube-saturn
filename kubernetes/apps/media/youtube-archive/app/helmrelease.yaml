@@ -83,11 +83,12 @@ spec:
                 memory: 256Mi
               limits:
                 memory: 2Gi
-      # Suspended: needs write access to both NASes. Only adds files, apart from its own availability.json.
+      # Needs write access to both NASes. Only adds files, apart from its own availability.json.
       metadata:
         type: cronjob
         cronjob:
           <<: *cronjob
+          suspend: false
           schedule: "0 9 * * *"
           activeDeadlineSeconds: 18000
         pod:
