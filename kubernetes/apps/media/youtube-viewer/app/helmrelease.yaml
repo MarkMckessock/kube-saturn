@@ -25,7 +25,7 @@ spec:
           app:
             image:
               repository: ghcr.io/markmckessock/youtube-viewer
-              tag: sha-208c5f1@sha256:79b8ee31984f11ba645591a0a627acc31d169b23c2976203837cbd7e1b28fec6
+              tag: sha-2f114ab@sha256:3a20dc80b0d5c0a9cc91e08aa9caa26f7e25de88baa2f55b1634487f56a79d0d
             env:
               TZ: America/Los_Angeles
               PORT: &port 8080
