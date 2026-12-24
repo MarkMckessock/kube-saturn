@@ -83,12 +83,11 @@ spec:
                 memory: 256Mi
               limits:
                 memory: 2Gi
-      # Adds missing sidecars and records what is still on YouTube. Never changes an existing file.
+      # Suspended: needs write access to both NASes. Only adds files, apart from its own availability.json.
       metadata:
         type: cronjob
         cronjob:
           <<: *cronjob
-          suspend: false
           schedule: "0 9 * * *"
           activeDeadlineSeconds: 18000
         pod:
