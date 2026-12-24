@@ -5,6 +5,9 @@ Sidecars go in a "metadata" folder inside each channel, so the channel folder li
 Adds missing files only: channel info and art, thumbnails, info.json (with comments) and
 subtitles. Records which videos are still on YouTube in availability.json. Existing files
 are never changed; availability.json is the only file this rewrites.
+
+The first root is authoritative and the only one written to. Videos that exist only in the
+other roots get their sidecars there too, including copies of any they already have.
 """
 import json, os, re, shutil, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
@@ -55,28 +58,47 @@ def split(name):
 
 
 def scan():
-    videos, channels = {}, {}
+    """'have' is what the first root holds; 'elsewhere' maps kinds to files in later roots."""
+    videos, channels, home = {}, {}, {}
     for root in ROOTS:
-        found = 0
+        main, found = root == ROOTS[0], 0
         for d, dirs, files in os.walk(root):
             dirs[:] = [x for x in dirs if x[0] not in '@#.']
             folder = Path(d)
             if folder.name == SIDECARS: folder = folder.parent
-            if folder != root and (m := FOLDER.search(folder.name)):
-                c = channels.setdefault(m[1], {'folder': folder, 'have': set()})
-                for f in files:
-                    if f'[{m[1]}].' in f:
-                        c['have'].add('info' if f.endswith('.info.json') else 'banner' if '.banner' in f else 'avatar' if split(f)[1] == 'image' else '')
+            m = FOLDER.search(folder.name) if folder != root else None
+            # The same channel may be named differently in each root.
+            target = home.setdefault(m[1], ROOTS[0] / folder.relative_to(root)) if m else ROOTS[0] / folder.relative_to(root)
+            c = channels.setdefault(m[1], {'folder': target, 'have': set(), 'elsewhere': {}}) if m else None
             for f in files:
+                if f.startswith('.'): continue
                 stem, kind = split(f)
-                if kind and not f.startswith('.') and (vid := video_id(stem)):
-                    v = videos.setdefault(vid, {'have': set(), 'stem': None})
-                    v['have'].add(kind)
+                if c and f'[{m[1]}].' in f:
+                    kind = 'info' if kind == 'info' else 'banner' if '.banner' in f else 'avatar' if kind == 'image' else None
+                    item = c
+                elif kind and (vid := video_id(stem)):
+                    item = videos.setdefault(vid, {'have': set(), 'elsewhere': {}, 'stem': None})
                     if kind == 'video':
                         found += 1
-                        v['stem'] = v['stem'] or folder / stem
-        if not found: sys.exit(f'no videos under {root}: refusing to continue')
+                        item['stem'] = item['stem'] or target / stem
+                else: continue
+                if not kind: continue
+                if main: item['have'].add(kind)
+                elif kind != 'video': item['elsewhere'].setdefault(kind, []).append(Path(d) / f)
+        if not found:
+            if main: sys.exit(f'no videos under {root}: refusing to continue')
+            log(f'no videos under {root}, continuing without it')
     return {k: v for k, v in videos.items() if v['stem']}, channels
+
+
+def adopt(item, folder):
+    """Copy sidecars that only another root has into the first root."""
+    copied = 0
+    for kind, sources in item['elsewhere'].items():
+        if kind in item['have']: continue
+        for src in sources: copied += write_new(sidecar(folder / 'x', '').with_name(src.name), src.read_bytes())
+        item['have'].add(kind)
+    return copied
 
 
 def write_new(path, data):
@@ -94,7 +116,7 @@ def write_new(path, data):
 
 def sidecar(stem, suffix):
     folder = stem.parent / SIDECARS
-    folder.mkdir(exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     return folder / (stem.name + suffix)
 
 
@@ -253,6 +275,12 @@ def run(name, items, fn, delay):
 def main():
     videos, channels = scan()
     state = State()
+    copied = 0
+    for item in [*channels.values(), *videos.values()]:
+        if out_of_time(): break
+        try: copied += adopt(item, item['folder'] if 'folder' in item else item['stem'].parent)
+        except OSError as e: log('could not copy:', str(e)[:200])
+    log(f'copied {copied} sidecars into {ROOTS[0]}')
     def check_one(vid, v):
         state.put('videos', vid, *check(vid))
         if state.data['videos'].get(vid, {}).get('status') == 'available': archive_thumbnail(vid, v)
