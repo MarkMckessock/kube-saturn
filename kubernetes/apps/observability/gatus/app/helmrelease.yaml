@@ -27,7 +27,7 @@ spec:
             image:
               repository: ghcr.io/kiwigrid/k8s-sidecar
               # 1.30.11 OOMKills watching all namespaces, even at 256Mi
-              tag: 1.30.2@sha256:cdb361e67b1b5c4945b6e943fbf5909badaaeb51595eaf75fb7493b3abbbe10f
+              tag: 2.20.0@sha256:938a2115249efe1b4505444844760222303ea0965f6a640944f83612c819006a
             env:
               FOLDER: /config
               LABEL: gatus.io/enabled
