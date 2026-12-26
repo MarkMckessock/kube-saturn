@@ -20,6 +20,7 @@ resources:
   - ./jellyfin/ks.yaml
   - ./jorkyfin/ks.yaml
   - ./maintainerr/ks.yaml
+  - ./cleanuparr/ks.yaml
   - ./youtube-archive/ks.yaml
   - ./youtube-viewer/ks.yaml
   # - ./scanrr/ks.yaml
