@@ -170,6 +170,19 @@ spec:
             main:
               - path: /photos
                 readOnly: true
+      photo-archive:
+        type: nfs
+        server: granite.markmckessock.com
+        path: "/volume1/Users/mmckessock/Photo Archive"
+        advancedMounts:
+          server:
+            main:
+              - path: /photo-archive
+                readOnly: true
+          microservices:
+            main:
+              - path: /photo-archive
+                readOnly: true
       tmp:
         type: emptyDir
         advancedMounts:
