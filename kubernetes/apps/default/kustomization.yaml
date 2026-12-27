@@ -7,6 +7,7 @@ components:
   - ../../components/common
 resources:
   - ./disksprawl/ks.yaml
+  - ./photo-upload/ks.yaml
   - ./tandoor/ks.yaml
   - ./librespeed/ks.yaml
   # - ./speedtest-tracker/ks.yaml

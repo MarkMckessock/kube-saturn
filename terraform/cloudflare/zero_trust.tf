@@ -298,3 +298,44 @@ resource "cloudflare_zero_trust_access_application" "youtube_viewer" {
     precedence = 1
   }]
 }
+
+# Temporary: uploads scanned photos to the NAS from outside the LAN. Remove with the photo-upload app.
+resource "cloudflare_zero_trust_access_service_token" "photo_upload" {
+  account_id = local.cloudflare_account_id
+  name       = "photo-upload"
+  duration   = "8760h"
+}
+
+resource "cloudflare_zero_trust_access_policy" "photo_upload" {
+  account_id = local.cloudflare_account_id
+  name       = "Allow photo-upload service token"
+  decision   = "non_identity"
+
+  include = [{
+    service_token = {
+      token_id = cloudflare_zero_trust_access_service_token.photo_upload.id
+    }
+  }]
+}
+
+resource "cloudflare_zero_trust_access_application" "photo_upload" {
+  account_id       = local.cloudflare_account_id
+  name             = "Photo Upload"
+  domain           = "photo-upload.markmckessock.com"
+  session_duration = "24h"
+  type             = "self_hosted"
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.photo_upload.id
+    precedence = 1
+  }]
+}
+
+resource "onepassword_item" "photo_upload_token" {
+  vault    = var.onepassword_kubernetes_vault_id
+  title    = "photo-upload-access"
+  category = "login"
+  url      = "https://photo-upload.markmckessock.com"
+  username = cloudflare_zero_trust_access_service_token.photo_upload.client_id
+  password = cloudflare_zero_trust_access_service_token.photo_upload.client_secret
+}
