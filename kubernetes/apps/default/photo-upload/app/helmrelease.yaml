@@ -84,11 +84,11 @@ spec:
               - name: *app
                 port: *port
     persistence:
-      # This batch folder only; the rest of the NAS is never mounted.
+      # Photo Archive only; the rest of the NAS is never mounted.
       data:
         type: nfs
         server: granite.markmckessock.com
-        path: /volume1/Users/mmckessock/Photo Archive/FastFoto 1017-3218
+        path: /volume1/Users/mmckessock/Photo Archive
         globalMounts:
           - path: /data
       tmp:
