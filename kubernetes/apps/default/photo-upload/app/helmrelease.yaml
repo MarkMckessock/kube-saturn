@@ -20,6 +20,8 @@ spec:
   values:
     controllers:
       photo-upload:
+        # Paused between scan batches; set to 1 to upload.
+        replicas: 0
         containers:
           app:
             image:
