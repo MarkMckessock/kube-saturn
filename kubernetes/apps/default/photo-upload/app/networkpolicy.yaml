@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/networking.k8s.io/networkpolicy_v1.json
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: photo-upload
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: photo-upload
+      app.kubernetes.io/component: photo-upload
+  # No egress rules, so all outbound traffic is denied; the node, not the pod, mounts NFS.
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      ports:
+        - port: 8080
+          protocol: TCP
