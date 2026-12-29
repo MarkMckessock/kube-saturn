@@ -17,6 +17,15 @@ spec:
           - name: alertname
             value: InfoInhibitor|Watchdog
             matchType: =~
+      # pelican-k8s uses OnDelete: updates wait until the game server is stopped
+      - receiver: "null"
+        matchers:
+          - name: alertname
+            value: KubeStatefulSetUpdateNotRolledOut
+            matchType: =
+          - name: namespace
+            value: pelican-servers
+            matchType: =
       - receiver: pushover
         matchers:
           - name: severity
